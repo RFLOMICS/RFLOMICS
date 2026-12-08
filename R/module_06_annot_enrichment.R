@@ -5,7 +5,7 @@
 # A. Hulot <- shiny functions
 
 #' @importFrom shinydashboard box tabBox updateTabItems menuItem menuItemOutput
-#' tabItem renderMenu tabItems sidebarMenu menuSubItem
+#' @importFrom shinydashboard tabItem renderMenu tabItems sidebarMenu menuSubItem
 #' @rawNamespace import(shiny, except = renderDataTable)
 #' @importFrom shinyWidgets pickerInput materialSwitch
 #' @importFrom DT datatable JS
