@@ -5,8 +5,8 @@
 
 ### --- Global import ----
 #' @importFrom MOFA2 views_names get_factors plot_factor get_weights
-#' plot_weights plot_variance_explained plot_factor_cor
-#' plot_data_overview plot_data_heatmap get_dimensions
+#' @importFrom MOFA2 plot_weights plot_variance_explained plot_factor_cor
+#' @importFrom MOFA2 plot_data_overview plot_data_heatmap get_dimensions
 
 # ---- remove batch effects from omics : ----
 
@@ -270,7 +270,7 @@
 #' @return A list with an untrained MOFA object
 #' (containing all options for the run) and a trained MOFA object
 #' @importFrom MOFA2 get_default_data_options get_default_model_options
-#' get_default_training_options prepare_mofa run_mofa
+#' @importFrom MOFA2 get_default_training_options prepare_mofa run_mofa
 #' @keywords internal
 #' @noRd
 .runMOFAAnalysis <- function(object,
@@ -356,7 +356,7 @@
 #' @importFrom tibble rownames_to_column column_to_rownames
 #' @importFrom tidyselect all_of
 #' @importFrom mixOmics plsda splsda block.plsda block.splsda tune.block.splsda
-#' tune.splsda unmap
+#' @importFrom mixOmics tune.splsda unmap
 #' @importFrom utils getFromNamespace
 #' @keywords internal
 #' @noRd
