@@ -94,160 +94,222 @@ import(shiny, except = renderDataTable)
 importClassesFrom(ComplexHeatmap,Heatmap)
 importClassesFrom(ComplexHeatmap,HeatmapAnnotation)
 importFrom(AnnotationDbi,keytypes)
-importFrom(ComplexHeatmap,Heatmap)
-importFrom(ComplexHeatmap,HeatmapAnnotation)
-importFrom(ComplexHeatmap,draw)
-importFrom(DT,JS)
-importFrom(DT,datatable)
-importFrom(DT,formatSignif)
-importFrom(DT,formatStyle)
-importFrom(DT,renderDataTable)
-importFrom(DT,styleEqual)
-importFrom(DT,styleInterval)
-importFrom(FactoMineR,PCA)
-importFrom(FactoMineR,coord.ellipse)
-importFrom(MOFA2,create_mofa)
-importFrom(MOFA2,get_default_data_options)
-importFrom(MOFA2,get_default_model_options)
-importFrom(MOFA2,get_default_training_options)
-importFrom(MOFA2,get_dimensions)
-importFrom(MOFA2,get_factors)
-importFrom(MOFA2,get_weights)
-importFrom(MOFA2,plot_data_heatmap)
-importFrom(MOFA2,plot_data_overview)
-importFrom(MOFA2,plot_factor)
-importFrom(MOFA2,plot_factor_cor)
-importFrom(MOFA2,plot_variance_explained)
-importFrom(MOFA2,plot_weights)
-importFrom(MOFA2,prepare_mofa)
-importFrom(MOFA2,run_mofa)
-importFrom(MOFA2,views_names)
-importFrom(MultiAssayExperiment,MultiAssayExperiment)
-importFrom(MultiAssayExperiment,listToMap)
-importFrom(RColorBrewer,brewer.pal)
-importFrom(RColorBrewer,brewer.pal.info)
-importFrom(S4Vectors,"metadata<-")
-importFrom(S4Vectors,SimpleList)
-importFrom(S4Vectors,metadata)
+importFrom(ComplexHeatmap,
+  Heatmap,
+  HeatmapAnnotation,
+  draw
+)
+importFrom(DT,
+  JS,
+  datatable,
+  formatSignif,
+  formatStyle,
+  renderDataTable,
+  styleEqual,
+  styleInterval
+)
+importFrom(FactoMineR,
+  PCA,
+  coord.ellipse
+)
+importFrom(MOFA2,
+  create_mofa,
+  get_default_data_options,
+  get_default_model_options,
+  get_default_training_options,
+  get_dimensions,
+  get_factors,
+  get_weights,
+  plot_data_heatmap,
+  plot_data_overview,
+  plot_factor,
+  plot_factor_cor,
+  plot_variance_explained,
+  plot_weights,
+  prepare_mofa,
+  run_mofa,
+  views_names
+)
+importFrom(MultiAssayExperiment,
+  MultiAssayExperiment,
+  listToMap
+)
+importFrom(RColorBrewer,
+  brewer.pal,
+  brewer.pal.info
+)
+importFrom(S4Vectors,
+  "metadata<-",
+  SimpleList,
+  metadata
+)
 importFrom(SummarizedExperiment,SummarizedExperiment)
 importFrom(UpSetR,upset)
-importFrom(clusterProfiler,bitr)
-importFrom(clusterProfiler,enrichGO)
-importFrom(clusterProfiler,enrichKEGG)
-importFrom(clusterProfiler,enricher)
-importFrom(clusterProfiler,setReadable)
-importFrom(data.table,data.table)
-importFrom(data.table,fread)
-importFrom(data.table,setDT)
-importFrom(data.table,setcolorder)
-importFrom(data.table,setnames)
-importFrom(dplyr,count)
-importFrom(dplyr,group_by_at)
-importFrom(dplyr,rename)
-importFrom(dplyr,select)
-importFrom(edgeR,DGEList)
-importFrom(edgeR,calcNormFactors)
-importFrom(edgeR,cpm)
-importFrom(edgeR,estimateDisp)
-importFrom(edgeR,filterByExpr)
-importFrom(edgeR,glmFit)
-importFrom(edgeR,glmLRT)
-importFrom(edgeR,topTags)
-importFrom(ggnetwork,geom_edges)
-importFrom(ggnetwork,geom_nodes)
-importFrom(ggnetwork,ggnetwork)
-importFrom(ggnetwork,theme_blank)
-importFrom(ggpubr,ggarrange)
-importFrom(ggpubr,ggmaplot)
-importFrom(ggrepel,geom_label_repel)
-importFrom(ggrepel,geom_text_repel)
-importFrom(grDevices,colorRampPalette)
-importFrom(grDevices,dev.off)
-importFrom(grDevices,pdf)
-importFrom(grid,gpar)
-importFrom(grid,grid.draw)
-importFrom(grid,unit)
-importFrom(httr,GET)
-importFrom(httr,content)
-importFrom(limma,contrasts.fit)
-importFrom(limma,eBayes)
-importFrom(limma,lmFit)
-importFrom(limma,removeBatchEffect)
-importFrom(limma,topTable)
-importFrom(limma,voom)
+importFrom(clusterProfiler,
+  bitr,
+  enrichGO,
+  enrichKEGG,
+  enricher,
+  setReadable
+)
+importFrom(data.table,
+  data.table,
+  fread,
+  setDT,
+  setcolorder,
+  setnames
+)
+importFrom(dplyr,
+  count,
+  group_by_at,
+  rename,
+  select
+)
+importFrom(edgeR,
+  DGEList,
+  calcNormFactors,
+  cpm,
+  estimateDisp,
+  filterByExpr,
+  glmFit,
+  glmLRT,
+  topTags
+)
+importFrom(ggnetwork,
+  geom_edges,
+  geom_nodes,
+  ggnetwork,
+  theme_blank
+)
+importFrom(ggpubr,
+  ggarrange,
+  ggmaplot
+)
+importFrom(ggrepel,
+  geom_label_repel,
+  geom_text_repel
+)
+importFrom(grDevices,
+  colorRampPalette,
+  dev.off,
+  pdf
+)
+importFrom(grid,
+  gpar,
+  grid.draw,
+  unit
+)
+importFrom(httr,
+  GET,
+  content
+)
+importFrom(limma,
+  contrasts.fit,
+  eBayes,
+  lmFit,
+  removeBatchEffect,
+  topTable,
+  voom
+)
 importFrom(magrittr,"%>%")
-importFrom(mixOmics,block.plsda)
-importFrom(mixOmics,block.splsda)
-importFrom(mixOmics,cimDiablo)
-importFrom(mixOmics,network)
-importFrom(mixOmics,plotIndiv)
-importFrom(mixOmics,plotLoadings)
-importFrom(mixOmics,plotVar)
-importFrom(mixOmics,plsda)
-importFrom(mixOmics,splsda)
-importFrom(mixOmics,tune.block.splsda)
-importFrom(mixOmics,tune.splsda)
-importFrom(mixOmics,unmap)
-importFrom(plotly,ggplotly)
-importFrom(plotly,plotlyOutput)
-importFrom(plotly,renderPlotly)
+importFrom(mixOmics,
+  block.plsda,
+  block.splsda,
+  cimDiablo,
+  network,
+  plotIndiv,
+  plotLoadings,
+  plotVar,
+  plsda,
+  splsda,
+  tune.block.splsda,
+  tune.splsda,
+  unmap
+)
+importFrom(plotly,
+  ggplotly,
+  plotlyOutput,
+  renderPlotly
+)
 importFrom(purrr,reduce)
-importFrom(reshape2,dcast)
-importFrom(reshape2,melt)
-importFrom(reshape2,recast)
+importFrom(reshape2,
+  dcast,
+  melt,
+  recast
+)
 importFrom(rmarkdown,render)
-importFrom(shinyBS,addPopover)
-importFrom(shinyBS,bsButton)
-importFrom(shinyBS,bsTooltip)
-importFrom(shinyBS,popify)
-importFrom(shinyWidgets,materialSwitch)
-importFrom(shinyWidgets,pickerInput)
-importFrom(shinydashboard,box)
-importFrom(shinydashboard,dashboardBody)
-importFrom(shinydashboard,dashboardHeader)
-importFrom(shinydashboard,dashboardPage)
-importFrom(shinydashboard,dashboardSidebar)
-importFrom(shinydashboard,menuItem)
-importFrom(shinydashboard,menuItemOutput)
-importFrom(shinydashboard,menuSubItem)
-importFrom(shinydashboard,renderMenu)
-importFrom(shinydashboard,sidebarMenu)
-importFrom(shinydashboard,tabBox)
-importFrom(shinydashboard,tabItem)
-importFrom(shinydashboard,tabItems)
-importFrom(shinydashboard,updateTabItems)
-importFrom(stats,as.formula)
-importFrom(stats,dist)
-importFrom(stats,formula)
-importFrom(stats,hclust)
-importFrom(stats,kruskal.test)
-importFrom(stats,median)
-importFrom(stats,model.matrix)
-importFrom(stats,na.omit)
-importFrom(stats,terms.formula)
-importFrom(stats,update)
-importFrom(stringr,fixed)
-importFrom(stringr,str_detect)
-importFrom(stringr,str_extract)
-importFrom(stringr,str_length)
-importFrom(stringr,str_remove)
-importFrom(stringr,str_remove_all)
-importFrom(stringr,str_replace)
-importFrom(stringr,str_replace_all)
-importFrom(stringr,str_split)
-importFrom(stringr,str_sub)
-importFrom(stringr,str_subset)
-importFrom(stringr,str_wrap)
-importFrom(tibble,column_to_rownames)
-importFrom(tibble,rownames_to_column)
-importFrom(tidyr,pivot_longer)
-importFrom(tidyr,separate)
-importFrom(tidyr,unite)
-importFrom(tidyselect,all_of)
-importFrom(tidyselect,any_of)
-importFrom(tidyselect,starts_with)
-importFrom(tidyselect,where)
-importFrom(utils,combn)
-importFrom(utils,getFromNamespace)
+importFrom(shinyBS,
+  addPopover,
+  bsButton,
+  bsTooltip,
+  popify
+)
+importFrom(shinyWidgets,
+  materialSwitch,
+  pickerInput
+)
+importFrom(shinydashboard,
+  box,
+  dashboardBody,
+  dashboardHeader,
+  dashboardPage,
+  dashboardSidebar,
+  menuItem,
+  menuItemOutput,
+  menuSubItem,
+  renderMenu,
+  sidebarMenu,
+  tabBox,
+  tabItem,
+  tabItems,
+  updateTabItems
+)
+importFrom(stats,
+  as.formula,
+  dist,
+  formula,
+  hclust,
+  kruskal.test,
+  median,
+  model.matrix,
+  na.omit,
+  terms.formula,
+  update
+)
+importFrom(stringr,
+  fixed,
+  str_detect,
+  str_extract,
+  str_length,
+  str_remove,
+  str_remove_all,
+  str_replace,
+  str_replace_all,
+  str_split,
+  str_sub,
+  str_subset,
+  str_wrap
+)
+importFrom(tibble,
+  column_to_rownames,
+  rownames_to_column
+)
+importFrom(tidyr,
+  pivot_longer,
+  separate,
+  unite
+)
+importFrom(tidyselect,
+  all_of,
+  any_of,
+  starts_with,
+  where
+)
+importFrom(utils,
+  combn,
+  getFromNamespace,
+  packageVersion,
+  untar
+)
 importFrom(vroom,vroom)
 importMethodsFrom(ComplexHeatmap,draw)
