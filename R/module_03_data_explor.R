@@ -72,7 +72,10 @@ QCNormalizationTab <-
           `selected-text-format` = "count > 3"
         ),
         multiple = TRUE,
-        selected = sampleList
+        # restored session: samples used by the stored processing
+        selected = isolate(
+          getSelectedSamples(session$userData$FlomicsMultiAssay[[dataset]])
+        ) %||% sampleList
       )
     })
 

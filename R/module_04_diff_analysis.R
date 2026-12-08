@@ -7,9 +7,9 @@
 
 #' @importFrom UpSetR upset
 #' @importFrom DT formatSignif datatable renderDataTable styleInterval
-#' formatStyle styleEqual
+#' @importFrom DT formatStyle styleEqual
 #' @importFrom shinydashboard box tabBox updateTabItems menuItem menuItemOutput
-#' tabItem renderMenu tabItems sidebarMenu menuSubItem
+#' @importFrom shinydashboard tabItem renderMenu tabItems sidebarMenu menuSubItem
 #' @rawNamespace import(shiny, except = renderDataTable)
 #' @importFrom shinyWidgets pickerInput materialSwitch
 #' @importFrom purrr reduce
@@ -142,12 +142,17 @@ DiffExpAnalysis <- function(input, output, session, dataset, rea.values){
                         inputId = session$ns("p.adj.cutoff"),
                         label = .addBSpopify(label = 'Adjusted pvalue cutoff:',
                                              content = "The adjusted p-value cut-off. Pvalues are adjusted using Benjamini-Hochberg method."),
-                        value=local.rea.values$p.adj.cutoff, min=0, max=1, 0.01),
+                        # restored session: last settings stored in the MAE
+                        value = isolate(getDiffSettings(session$userData$FlomicsMultiAssay[[dataset]])$p.adj.cutoff) %||%
+                            local.rea.values$p.adj.cutoff,
+                        min=0, max=1, 0.01),
                     numericInput(
                         inputId = session$ns("abs.logFC.cutoff"),
                         label=.addBSpopify(label = HTML("|log<sub>2</sub>FC| cutoff:"),
                                            content = "The absolute log2 FC cut-off"),
-                        value=local.rea.values$abs.logFC.cutoff, min=0, max=100, 0.01),
+                        value = isolate(getDiffSettings(session$userData$FlomicsMultiAssay[[dataset]])$abs.logFC.cutoff) %||%
+                            local.rea.values$abs.logFC.cutoff,
+                        min=0, max=100, 0.01),
 
                     # use of cluster. need setting step
                     # materialSwitch(
@@ -478,8 +483,15 @@ DiffExpAnalysis <- function(input, output, session, dataset, rea.values){
                         column(
                             width = 2,
                             if (length(DEList) != 0){
+                                # restored session: tick only the validated contrasts
+                                validContr <- isolate(
+                                    if (isTRUE(rea.values[[dataset]]$diffValid))
+                                        getValidContrasts(session$userData$FlomicsMultiAssay[[dataset]])
+                                    else NULL)
                                 checkboxInput(
-                                    session$ns(paste0("checkbox_", vect[["contrastName"]])), "OK", value = TRUE)
+                                    session$ns(paste0("checkbox_", vect[["contrastName"]])), "OK",
+                                    value = is.null(validContr) ||
+                                        vect[["contrastName"]] %in% validContr$contrastName)
                             }
                         )
                     )

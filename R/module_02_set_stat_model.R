@@ -49,6 +49,8 @@
 
         selectInput( inputId = session$ns("model.formulae"), label = "",
                      choices = rev(names(generateModelFormulae(session$userData$FlomicsMultiAssay))),
+                     # restored session: pre-select the stored formula
+                     selected = isolate(getModelFormula(session$userData$FlomicsMultiAssay)),
                      selectize = FALSE, size = 5),
         actionButton(session$ns("validModelFormula"),"Validate", class = "butt")
     )
@@ -57,6 +59,9 @@
   # as soon as the "valid model formulae" button has been clicked
   # => The model formulae is set and the interface to select the contrasts appear
   observeEvent(input$validModelFormula, {
+
+    # new formula: forget the contrasts of a restored session
+    local.rea.values$restoredContrasts <- NULL
 
     rea.values$model          <- FALSE
     #rea.values$analysis       <- FALSE
@@ -105,6 +110,11 @@
               paste0("[",local.rea.values$contrast[[contrastType]]$tag, "] ",
                      as.vector(local.rea.values$contrast[[contrastType]]$contrastName))
 
+            # restored session: pre-select the stored contrasts
+            # (only right after a restore: after a new formula, the MAE still
+            # holds the contrasts of the previous model)
+            storedContrasts <- isolate(local.rea.values$restoredContrasts)
+
             pickerInput(
               inputId  = session$ns(paste0("ContrastType",contrastType)),
               label    = tags$span(style = "color: black;",
@@ -113,7 +123,7 @@
               options  = list(`actions-box` = TRUE, size = 10,
                               `selected-text-format` = "count > 3"),
               multiple = TRUE,
-              selected = NULL)
+              selected = intersect(vect, storedContrasts))
           })
         ),
         br(),
@@ -124,6 +134,20 @@
   # as soon as the "valid Contrasts" button has been clicked
   # => The selected contrasts are saved
   # => The load data item appears
+  # restored session: rebuild the list of possible contrasts from the stored
+  # model formula (local state, not saved), without touching the MAE.
+  observeEvent(rea.values$restoreCounter, {
+    if (isTRUE(rea.values$model)) {
+      local.rea.values$contrast <-
+        generateExpressionContrast(session$userData$FlomicsMultiAssay)
+      local.rea.values$restoredContrasts <-
+        getSelectedContrasts(session$userData$FlomicsMultiAssay)$contrast
+    } else {
+      local.rea.values$contrast <- NULL
+      local.rea.values$restoredContrasts <- NULL
+    }
+  }, ignoreInit = TRUE)
+
   observeEvent(input$validContrasts, {
     
     #rea.values$analysis    <- FALSE

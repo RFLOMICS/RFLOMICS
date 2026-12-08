@@ -632,6 +632,20 @@
 }
 
 
+#' @title .lastEnrichSettings
+#' @description settings of the enrichment stored for a database (from
+#' differential analysis lists, else co-expression clusters), used to pre-fill
+#' the settings widgets. NULL if none.
+#' @noRd
+#' @keywords internal
+.lastEnrichSettings <- function(object.SE, database) {
+    for (from in c("DiffExp", "CoExp")) {
+        settings <- getEnrichSettings(object.SE, from = from, database = database)
+        if (!is.null(settings)) return(settings)
+    }
+    return(NULL)
+}
+
 #' @noRd
 #' @keywords internal
 .annotParamCustom <- function(session, rea.values, dataset) {
@@ -641,7 +655,20 @@
         if (rea.values[[dataset]]$diffValid == FALSE)
             return()
 
+        last <- .lastEnrichSettings(session$userData$FlomicsMultiAssay[[dataset]],
+                                    database = "custom")
+        # the annotation file itself is not kept: show what was used
+        lastAnnot <- NULL
+        if (!is.null(last$annotation))
+            lastAnnot <- div(
+                class = "explain-p", style = "color: Gray; font-style: italic;",
+                paste0("Last annotation used: ", nrow(last$annotation),
+                       " rows, columns ",
+                       paste(colnames(last$annotation), collapse = ", "),
+                       ". Load the file again to run a new analysis."))
+
         list(
+            lastAnnot,
             fileInput(
                 inputId = ns("annotationFileCPR"),
                 label = popify(
@@ -671,7 +698,7 @@
             numericInput(
                 inputId = ns("pValue_custom"),
                 label = "Adjusted p-value cutoff",
-                value = 0.01 ,
+                value = last$pvalueCutoff %||% 0.01,
                 min = 0,
                 max = 1,
                 step = 0.01
@@ -803,13 +830,29 @@
         if (rea.values[[dataset]]$diffValid == FALSE)
             return()
 
+        # defaults, or the last settings used (e.g. restored session)
+        last <- .lastEnrichSettings(session$userData$FlomicsMultiAssay[[dataset]],
+                                    database = "GO")
+        dbChoices <- c("", dir(.libPaths())[grep("org.*db", dir(.libPaths()))])
+        keyChoices <- c("", "ENTREZID", "SYMBOL", "TAIR", "ENSEMBL",
+                        "PMID", "REFSEQ", "GENENAME")
+        selDomain <- "ALL"
+        if (length(last$domain) == 1 && last$domain %in% c("BP", "MF", "CC"))
+            selDomain <- last$domain
+        selDb <- ""
+        if (is.character(last$OrgDb) && last$OrgDb %in% dbChoices)
+            selDb <- last$OrgDb
+        selKey <- ""
+        if (is.character(last$keyType) && last$keyType %in% keyChoices)
+            selKey <- last$keyType
+
         list(
             # select ontology
             pickerInput(
                 inputId = ns("ont.select"),
                 label = "Select Domain:",
                 choices = c("ALL", "BP", "MF", "CC"),
-                selected = "ALL",
+                selected = selDomain,
                 options = list(
                     `actions-box` = TRUE,
                     size = 10,
@@ -833,8 +876,8 @@
                         placement = "top"
                     )
                 ),
-                choices = c("", dir(.libPaths())[grep("org.*db", dir(.libPaths()))]),
-                selected = "",
+                choices = dbChoices,
+                selected = selDb,
                 options = list(
                     `actions-box` = TRUE,
                     size = 10,
@@ -846,17 +889,8 @@
             pickerInput(
                 inputId = ns("keytype.go"),
                 label = "Select id type:",
-                choices = c(
-                    "",
-                    "ENTREZID",
-                    "SYMBOL",
-                    "TAIR",
-                    "ENSEMBL",
-                    "PMID",
-                    "REFSEQ",
-                    "GENENAME"
-                ),
-                selected = "",
+                choices = keyChoices,
+                selected = selKey,
                 options = list(
                     `actions-box` = TRUE,
                     size = 10,
@@ -869,7 +903,7 @@
             numericInput(
                 inputId = ns("pValue_GO"),
                 label = "Adjusted p-value",
-                value = 0.01 ,
+                value = last$pvalueCutoff %||% 0.01,
                 min = 0,
                 max = 1,
                 step = 0.01
@@ -888,12 +922,20 @@
         if (rea.values[[dataset]]$diffValid == FALSE)
             return()
 
+        # defaults, or the last settings used (e.g. restored session)
+        last <- .lastEnrichSettings(session$userData$FlomicsMultiAssay[[dataset]],
+                                    database = "KEGG")
+        keyChoices <- c("", "kegg", "ncbi-geneid", "ncib-proteinid", "uniprot")
+        selKey <- ""
+        if (is.character(last$keyType) && last$keyType %in% keyChoices)
+            selKey <- last$keyType
+
         list(
             pickerInput(
                 inputId = ns("keyTypeKEGG"),
                 label = "Select id type:",
-                choices = c("", "kegg", "ncbi-geneid", "ncib-proteinid", "uniprot"),
-                selected = "",
+                choices = keyChoices,
+                selected = selKey,
                 options = list(
                     `actions-box` = TRUE,
                     size = 10,
@@ -916,7 +958,7 @@
                         "</li></ul>"
                     )
                 ),
-                value = "",
+                value = last$organism %||% "",
                 width = NULL,
                 placeholder = NULL
             ),
@@ -925,7 +967,7 @@
             numericInput(
                 inputId = ns("pValueKEGG"),
                 label = "Adjusted p-value",
-                value = 0.01 ,
+                value = last$pvalueCutoff %||% 0.01,
                 min = 0,
                 max = 1,
                 step = 0.01

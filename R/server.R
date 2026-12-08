@@ -5,7 +5,7 @@
 
 #' @importFrom shinyBS popify
 #' @importFrom shinydashboard box tabBox updateTabItems menuItem menuItemOutput
-#' tabItem renderMenu tabItems sidebarMenu menuSubItem
+#' @importFrom shinydashboard tabItem renderMenu tabItems sidebarMenu menuSubItem
 #' @rawNamespace import(shiny, except = renderDataTable)
 #' @importFrom shinyWidgets pickerInput materialSwitch
 #' @importFrom magrittr "%>%"
@@ -14,7 +14,9 @@ rflomicsServer <- function(input, output, session) {
 
   #### Increasing maximum possible size of loaded files (default is only 5MB)
   # https://stackoverflow.com/questions/18037737/how-to-change-maximum-upload-size-exceeded-restriction-in-shiny-and-save-user
-  options(shiny.maxRequestSize = 100*1024^2) # 100 MB limit.
+  # 3 GB, same value as module 06: results archives and session files of
+  # real datasets are often larger than 100 MB.
+  options(shiny.maxRequestSize = 3000*1024^2)
 
   # This is to get the desired menuItem selected initially.
   # selected=T seems not to work with a dynamic sidebarMenu.
@@ -40,7 +42,9 @@ rflomicsServer <- function(input, output, session) {
     datasetDiff     = NULL, # list of dataset names with diff results
     datasetCoEx     = NULL,
     datasetDiffAnnot= NULL,
-    datasetCoExAnnot= NULL
+    datasetCoExAnnot= NULL,
+
+    restoreCounter  = 0 # incremented each time a session is restored
   )
 
   #############################################
@@ -53,6 +57,8 @@ rflomicsServer <- function(input, output, session) {
                            icon = icon('dna'), selected = TRUE),
                   # menuItem(text = "Glossary page", tabName = "GlossaryPage",
                   #          icon = icon("address-book")),
+                  menuItem(text = "Load session", tabName = "saveRestore",
+                           icon = icon('floppy-disk')),
                   menuItem(text = "Load Data", tabName = "importData",
                            icon = icon('download')),
                   menuItemOutput(outputId = "SetUpModelMenu"),
@@ -66,7 +72,10 @@ rflomicsServer <- function(input, output, session) {
       #uiOutput("runReport"),
       tags$br(),
       tags$br(),
-      uiOutput("downloadResults")
+      uiOutput("downloadResults"),
+      tags$br(),
+      tags$br(),
+      .modSaveSessionButtonUI("session")
 
     )
   })
@@ -187,6 +196,12 @@ rflomicsServer <- function(input, output, session) {
         tabItem(tabName = "importData",
 
                 .modLoadDataUI("data")
+        ),
+
+        #### Save / restore session ####
+        ################################
+        tabItem(tabName = "saveRestore",
+                .modSaveRestoreUI("session")
         ),
 
         #### Set Up statistical model & hypothesis ####
@@ -441,21 +456,15 @@ rflomicsServer <- function(input, output, session) {
 
       lapply(names(rea.values$datasetList[[omics]]), function(i){
 
-        rea.values[[rea.values$datasetList[[omics]][[i]]]] <- reactiveValues(
-          process    = FALSE,
-          diffAnal   = FALSE,
-          diffValid  = FALSE,
-          coExpAnal  = FALSE,
-          diffAnnot  = FALSE,
-          coExpAnnot = FALSE,
+        datasetName <- rea.values$datasetList[[omics]][[i]]
 
-          compCheck  = TRUE,
-          message    = "",
-
-          DiffValidContrast = NULL,
-          CoExpClusterNames = NULL,
-          omicsType = omics
-        )
+        # rea.values derived from the MAE: all FALSE after a fresh data loading,
+        # reflect the stored analyses after a session restore.
+        rea.values[[datasetName]] <- do.call(
+          reactiveValues,
+          isolate(.reaValuesFromMAE(session$userData$FlomicsMultiAssay,
+                                       dataset = datasetName,
+                                       omicsType = omics)))
 
         ##########################################
         # Part3 : Data Exploratory
@@ -493,6 +502,12 @@ rflomicsServer <- function(input, output, session) {
     })
 
   })
+
+  ##########################################
+  # Save / restore a whole session
+  ##########################################
+  callModule(module = .modSaveRestore, id = "session",
+             rea.values = rea.values)
 
   callModule(module = .modSingleOmicAnalysesSummary, id = "omics",
              rea.values = rea.values)

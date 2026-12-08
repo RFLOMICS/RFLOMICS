@@ -6,7 +6,7 @@
 
 #' @importFrom shinyBS popify
 #' @importFrom shinydashboard box tabBox updateTabItems menuItem menuItemOutput
-#' tabItem renderMenu tabItems sidebarMenu menuSubItem
+#' @importFrom shinydashboard tabItem renderMenu tabItems sidebarMenu menuSubItem
 #' @rawNamespace import(shiny, except = renderDataTable)
 #' @importFrom shinyWidgets pickerInput materialSwitch
 
@@ -104,14 +104,35 @@
     })
 
     local.rea.values <- reactiveValues(runintegration = FALSE,
+                                       seenRestore    = 0,
                                        preparedObject = NULL,
+                                       restoredSettings = NULL,
                                        warnMess = NULL,
                                        messMess = NULL)
 
     # if any preprocessing or validation of differential analysis is done
     observeEvent(rea.values$datasetProcess, {
+
+        # After a session restore, datasetProcess changes but the data did not:
+        # keep the integration results stored in the MAE and display them.
+        if (!identical(local.rea.values$seenRestore, rea.values$restoreCounter)) {
+            local.rea.values$seenRestore    <- rea.values$restoreCounter
+            local.rea.values$preparedObject <- NULL
+            local.rea.values$runintegration <- switch(
+                method,
+                "mixOmics" = !is.null(getMixOmics(session$userData$FlomicsMultiAssay)),
+                "MOFA"     = !is.null(getMOFA(session$userData$FlomicsMultiAssay)))
+            # settings used to pre-fill the selection and settings widgets
+            local.rea.values$restoredSettings <- switch(
+                method,
+                "mixOmics" = getMixOmicsSettings(session$userData$FlomicsMultiAssay),
+                "MOFA"     = getMOFASettings(session$userData$FlomicsMultiAssay))
+            return()
+        }
+
         local.rea.values$runintegration    <- FALSE
         local.rea.values$preparedObject    <- NULL
+        local.rea.values$restoredSettings  <- NULL
         session$userData$FlomicsMultiAssay <- resetRflomicsMAE(
             object  = session$userData$FlomicsMultiAssay,
             multiAnalyses = c("IntegrationAnalysis")
@@ -119,11 +140,12 @@
     })
 
     # select datasets to integrate
-    output$selectDataUI <- .integrationSelectDataUI(session, rea.values, input)
+    output$selectDataUI <-
+        .integrationSelectDataUI(session, rea.values, input, local.rea.values)
 
     # select method of variable reduction
     output$selectVariablesUI <-
-        .integrationPrepareParamUI(session, input, rea.values)
+        .integrationPrepareParamUI(session, input, rea.values, local.rea.values)
 
     # over view of selected data after variable reduction
     output$prepareDataUI <- .integrationPrepareDataUI(session, input, method)
@@ -297,6 +319,15 @@
         progress$inc(1 / 10, detail = "in progress...")
         #----------------------#
 
+        # restored session: the prepared data are not saved
+        condition <- !is.null(local.rea.values$preparedObject)
+        messCond <- paste0("Please run the preparation again in the",
+                           " 'Dataset and variable selection' tab.")
+        if (!condition) {
+            showModal(modalDialog(title = "ERROR: ", messCond))
+        }
+        validate(need(condition, messCond))
+
         local.rea.values$runintegration <- FALSE
 
         # check: settings
@@ -402,6 +433,17 @@
         names(listSelection) <- input$selectData
         metadata(session$userData$FlomicsMultiAssay)$IntegrationAnalysis[[method]]$settings$selectionMethod <-
             listSelection
+
+        # details needed to restore the selection widgets
+        listDetails <- lapply(input$selectData, FUN = function(set) {
+            switch(input[[paste0("selectmethode", set)]],
+                   "diff" = list(contrasts = input[[paste0("selectContrast", set)]]),
+                   "CV"   = list(numberFeat = input[[paste0("numberFeat", set)]]),
+                   list())
+        })
+        names(listDetails) <- input$selectData
+        metadata(session$userData$FlomicsMultiAssay)$IntegrationAnalysis[[method]]$settings$selectionDetails <-
+            listDetails
 
         #---- progress bar ----#
         progress$inc(1, detail = paste("Finished ", 100, "%", sep = ""))
@@ -550,7 +592,7 @@
 
 #' @title .modMOFAResultView
 #' @importFrom MOFA2 plot_data_overview plot_factor_cor plot_variance_explained
-#' plot_weights views_names plot_factor get_dimensions plot_data_heatmap
+#' @importFrom MOFA2 plot_weights views_names plot_factor get_dimensions plot_data_heatmap
 #' @importFrom DT renderDataTable datatable
 #' @importFrom grid grid.draw
 #' @importFrom ggpubr ggarrange
@@ -616,7 +658,7 @@
 #' @noRd
 #' @keywords internal
 .integrationSelectDataUI <- function(session, rea.values,
-                                     input){
+                                     input, local.rea.values){
 
     ns <- session$ns
     contentExp <- paste0("Only the pre-processed datasets will appear here.",
@@ -624,6 +666,11 @@
                          " tabset under Omics Analysis and run the",
                          " pre-processing step.")
     renderUI({
+        selected <- rea.values$datasetProcess
+        restored <- local.rea.values$restoredSettings$selectData
+        if (!is.null(restored))
+            selected <- intersect(restored, rea.values$datasetProcess)
+
         tagList(
             column(
                 width = 8,
@@ -640,7 +687,7 @@
                                   trigger = "click", placement = "right"
                                   )),
                     choices  = rea.values$datasetProcess,
-                    selected = rea.values$datasetProcess,
+                    selected = selected,
                     inline = TRUE
                 ), hr()),
             column(
@@ -656,10 +703,13 @@
 
 #' @noRd
 #' @keywords internal
-.integrationPrepareParamUI <- function(session, input, rea.values) {
+.integrationPrepareParamUI <- function(session, input, rea.values,
+                                       local.rea.values) {
     ns <- session$ns
 
     renderUI({
+        restored <- local.rea.values$restoredSettings
+
         # for each dataset selected
         lapply(input$selectData, function(set) {
 
@@ -682,6 +732,24 @@
                 SelectTypeChoices <- SelectTypeChoices[c(1,2)]
             }
 
+            # defaults, or the selection of a restored session
+            nFeat     <- nrow(session$userData$FlomicsMultiAssay[[set]])
+            selMethod <- "none"
+            selOper   <- "union"
+            selContr  <- ListNames.diff
+            selNumber <- min(500, nFeat)
+            restSel   <- restored$selectionMethod[[set]]
+            restDet   <- restored$selectionDetails[[set]]
+            if (!is.null(restSel) && restSel["method"] %in% SelectTypeChoices) {
+                selMethod <- unname(restSel["method"])
+                if (restSel["operation"] %in% c("union", "intersection"))
+                    selOper <- unname(restSel["operation"])
+            }
+            if (!is.null(restDet$contrasts))
+                selContr <- intersect(restDet$contrasts, ListNames.diff)
+            if (!is.null(restDet$numberFeat))
+                selNumber <- min(restDet$numberFeat, nFeat)
+
             box(
                 title = set,
                 width = 3,
@@ -698,7 +766,7 @@
                                          " differential analysis results!"),
                         trigger = "click", placement = "right"),
                     choices = SelectTypeChoices,
-                    selected = 'none',
+                    selected = selMethod,
                     inline = FALSE
                 ),
 
@@ -720,7 +788,7 @@
                             `selected-text-format` = "count > 3"
                         ),
                         multiple = TRUE,
-                        selected = ListNames.diff
+                        selected = selContr
                     ),
 
                     radioButtons(
@@ -728,7 +796,7 @@
                         label = NULL,
                         choiceNames = c("union", "intersection"),
                         choiceValues = c("union", "intersection"),
-                        selected = "union",
+                        selected = selOper,
                         inline = TRUE
                     )
                 ),
@@ -743,9 +811,9 @@
                     numericInput(
                         inputId  = ns(paste0("numberFeat", set)),
                         label    = "Number of features to keep",
-                        value  = min(500, nrow(session$userData$FlomicsMultiAssay[[set]])),
+                        value  = selNumber,
                         min = 1,
-                        max = nrow(session$userData$FlomicsMultiAssay[[set]]))
+                        max = nFeat)
                 ),
                 if (getOmicsTypes(session$userData$FlomicsMultiAssay[[set]]) == "RNAseq") {
                     selectInput(
@@ -872,13 +940,20 @@
         ns <- session$ns
 
         renderUI({
-            if (is.null(local.rea.values$preparedObject)) {
+            restored <- local.rea.values$restoredSettings
+            if (is.null(local.rea.values$preparedObject) && is.null(restored)) {
                 return(renderText({
                     "Select the data in the previous panel to access the settings for integration."}))
             }
 
             bioFacts <- getBioFactors(session$userData$FlomicsMultiAssay)
             nSamples <- nrow(colData(session$userData$FlomicsMultiAssay))
+
+            # defaults, or the settings of a restored session
+            def <- list(scale_views = TRUE, sparsity = FALSE, ncomp = 5,
+                        cases_to_try = 5, selectedResponse = bioFacts,
+                        num_factors = min(nSamples - 1, 10))
+            def[names(restored)] <- restored
             box(
                 title = span(tagList(icon("sliders"), "  ", "Settings")),
                 width = 14,
@@ -901,7 +976,7 @@
                                         paste0("If TRUE, each table will be transformed",
                                                " such that the global variance of the table is 1"),
                                     trigger = "click", placement = "right"),
-                                value = TRUE,
+                                value = isTRUE(as.logical(def$scale_views)),
                                 width = NULL
                             ),
                             checkboxInput(
@@ -916,7 +991,7 @@
                                                    " analyses will have a feature selection step",
                                                    " for each of the component and each of the tables"),
                                         trigger = "click", placement = "right"),
-                                value = FALSE,
+                                value = isTRUE(def$sparsity),
                                 width = NULL
                             ),
                             numericInput(
@@ -929,7 +1004,7 @@
                                             paste0("Number of components to search for.",
                                                    " Equivalent to the components in the PCA."),
                                         trigger = "click", placement = "right"),
-                                value = 5,
+                                value = def$ncomp,
                                 min = 1,
                                 max = 20
                             ),
@@ -946,7 +1021,7 @@
                                         # Chaque cas ajoute un nombre de variables au précédent
                                         # Nombre de variable ajouté : nvar table/ncasestotry
                                         trigger = "click", placement = "right"),
-                                value = 5,
+                                value = def$cases_to_try,
                                 min = 1,
                                 max = 100
                             ),
@@ -961,7 +1036,7 @@
                                                          " The same parameters are applied for all of them."),
                                         trigger = "click", placement = "right"),
                                 choices  = bioFacts,
-                                selected = bioFacts
+                                selected = intersect(def$selectedResponse, bioFacts)
                             )
                         )
                     },
@@ -977,7 +1052,7 @@
                                                " such that the global variance of the table is 1"),
                                     trigger = "click", placement = "right"),
                                 choices  = c(FALSE, TRUE),
-                                selected = TRUE
+                                selected = isTRUE(as.logical(def$scale_views))
                             ),
                             numericInput(
                                 inputId = ns("MOFA_numfactor"),
@@ -988,7 +1063,7 @@
                                         paste0("Number of components to search for.",
                                                " Roughly equivalent to the components in the PCA."),
                                     trigger = "click", placement = "right"),
-                                value = min(nSamples - 1, 10),
+                                value = def$num_factors,
                                 min = 2,
                                 max = nSamples - 1
                             )

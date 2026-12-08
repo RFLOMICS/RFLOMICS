@@ -70,7 +70,13 @@
     #rea.values$analysis    <- TRUE
     local.rea.values$plots <- TRUE
 
-    # data overview
+    .renderDataOverview(output, session, local.rea.values)
+  }
+
+# ---- data overview (Samples / Conditions plots) ----
+# Used after Load Data and after a session restore (plots drawn from the MAE).
+.renderDataOverview <- function(output, session, local.rea.values) {
+
     output$overViewUI <- renderUI({
       if (local.rea.values$plots == FALSE)
         return()
@@ -202,8 +208,47 @@
     plots        = FALSE,
     ExpDesign    = NULL,
     ExpDesignOrg = NULL,
-    addDataNum   = 1
+    addDataNum   = 1,
+    fromSession  = FALSE, # TRUE when the data come from a restored session
+    sessionReset = FALSE  # TRUE once a new analysis replaced the restored one
   )
+
+  # ---- Restored session: pre-fill the page from the MAE ----
+  # Design, factors (types, references) and raw data are taken from the
+  # restored MAE, as for the example data. Nothing is recomputed: the user
+  # only starts a new analysis if he changes the factors and clicks Load Data.
+  observeEvent(rea.values$restoreCounter, {
+    MAE <- session$userData$FlomicsMultiAssay
+    if (is.null(MAE)) return()
+
+    factors <- getFactorNames(MAE)
+    design  <- getDesignMat(MAE)[, factors, drop = FALSE]
+
+    local.rea.values$ExpDesignOrg <- design
+    local.rea.values$ExpDesign    <- design
+    local.rea.values$dF.Type.dFac <- getFactorTypes(MAE)[factors]  # named
+    local.rea.values$dF.List.ref  <-
+      vapply(factors, function(f) levels(design[[f]])[1], character(1))
+
+    local.rea.values$omicsNames <- names(MAE)
+    local.rea.values$omicsTypes <-
+      vapply(names(MAE), function(x) getOmicsTypes(MAE[[x]]), character(1))
+    # raw data: processing in RFLOMICS is applied on the fly, the assays of
+    # the MAE are the loaded data
+    local.rea.values$omicsData <-
+      lapply(setNames(names(MAE), names(MAE)),
+             function(x) as.data.frame(assay(MAE[[x]])))
+
+    local.rea.values$fromSession  <- TRUE
+    local.rea.values$sessionReset <- FALSE
+    updateTextInput(session, inputId = "projectName",
+                    value = getProjectName(MAE))
+
+    # data overview plots, drawn from the restored MAE (nothing recomputed)
+    local.rea.values$plots <- TRUE
+    callModule(module = function(input, output, session)
+      .renderDataOverview(output, session, local.rea.values), id = "MAE")
+  }, ignoreInit = TRUE)
 
   # ---- Load experimental design ----
   # as soon as the "design file" has been loaded
@@ -212,6 +257,7 @@
     local.rea.values$ExpDesignOrg <- NULL
     local.rea.values$ExpDesign    <- NULL
     local.rea.values$plots        <- FALSE
+    local.rea.values$fromSession  <- FALSE
     rea.values$exampleData        <- FALSE
 
     # read and check design file
@@ -292,6 +338,16 @@
   # ---- Load Data button observe ----
   observeEvent(input$loadData, {
 
+    # restored session: reloading resets all analyses, ask for confirmation
+    if (isTRUE(local.rea.values$fromSession) && !isTRUE(input$confirmReload)) {
+      showModal(modalDialog(
+        title = "Confirmation needed",
+        "Loading the data again will create a new analysis from the restored
+        data and reset all the analyses of the restored session. Tick the
+        confirmation box below the datasets summary, then click Load Data."))
+      return()
+    }
+
     rea.values$loadData        <- FALSE
     rea.values$model           <- FALSE
     #rea.values$analysis        <- FALSE
@@ -336,18 +392,27 @@
     local.rea.values$dF.List.ref  <- checkDesign$dF.List.ref
     local.rea.values$dF.Type.dFac <- checkDesign$dF.Type.dFac
 
-    # check omic data
-    checkData <-
-      .checkOmicInput(input, local.rea.values, rea.values)
-    local.rea.values$omicsData    <- checkData$omicsData
-    local.rea.values$omicsNames   <- checkData$omicsNames
-    local.rea.values$omicsTypes   <- checkData$omicsTypes
+    # check omic data (restored session: raw data already in local.rea.values)
+    if (!isTRUE(local.rea.values$fromSession)) {
+      checkData <-
+        .checkOmicInput(input, local.rea.values, rea.values)
+      local.rea.values$omicsData    <- checkData$omicsData
+      local.rea.values$omicsNames   <- checkData$omicsNames
+      local.rea.values$omicsTypes   <- checkData$omicsTypes
+    }
 
     # create Rflomics object and plot data over view
     callModule(module = .modLoadOmicData,
                id = "MAE",
                rea.values,
                local.rea.values)
+
+    # new analysis started from the data of a restored session
+    if (isTRUE(local.rea.values$fromSession) &&
+        !is.null(session$userData$FlomicsMultiAssay)) {
+      local.rea.values$sessionReset <- TRUE
+      updateCheckboxInput(session, "confirmReload", value = FALSE)
+    }
 
   }, ignoreInit = TRUE)
 
@@ -366,6 +431,7 @@
 
     # reset
     local.rea.values$plots  <- FALSE
+    local.rea.values$fromSession <- FALSE
     rea.values$exampleData  <- TRUE
 
     exampleData <- .generateEcoseedExampleData()
@@ -498,6 +564,10 @@
     if (isTRUE(rea.values$exampleData))
       radioButtons.choices <- local.rea.values$dF.Type.dFac
 
+    # restored session: types stored in the MAE (looked up by factor name)
+    if (isTRUE(local.rea.values$fromSession))
+      radioButtons.choices <- unname(local.rea.values$dF.Type.dFac[names(ExpDesign)])
+
     names(radioButtons.choices) <- names(ExpDesign)
 
     # dispaly updated ui for selecting factors
@@ -519,7 +589,10 @@
           selectInput(
             inputId = session$ns(paste0("dF.RefLevel.", i)),
             label   = tags$span(style = "color: black;", i) ,
-            choices = levels(ExpDesign[[i]])
+            choices = levels(ExpDesign[[i]]),
+            # restored session: reference stored in the MAE
+            selected = if (isTRUE(isolate(local.rea.values$fromSession)))
+              isolate(local.rea.values$dF.List.ref[[i]]) else NULL
           ),
 
           radioButtons(
@@ -539,6 +612,34 @@
   # ---- load data ui ----
   # display interface for load data
   output$LoadDataUI <- renderUI({
+
+    if (isTRUE(local.rea.values$fromSession)) {
+      rea.values$restoreCounter  # refresh on each restore
+      return(box(
+        width = 12, title = "Omics Data (restored session)",
+        status = "warning", solidHeader = TRUE,
+        if (isTRUE(local.rea.values$sessionReset))
+          tags$p(icon("triangle-exclamation"), " A new analysis has been
+                 started from the data of the restored session, with the
+                 factors above.", tags$b("The analyses of the restored session
+                 have been reset."))
+        else
+          tags$p(icon("circle-info"), " These data come from the restored
+                 session file. All the analyses of the session are available
+                 in the menu on the left."),
+        tableOutput(session$ns("restoredDataTable")),
+        tags$p(.sessionIntegrationSummary(
+          isolate(session$userData$FlomicsMultiAssay))),
+        tags$p("To start a new analysis from these data (for example with
+               other factor types or references), change the factors above,
+               tick the box and click Load Data.",
+               tags$b("All the analyses of the restored session will be reset.")),
+        checkboxInput(session$ns("confirmReload"),
+                      "I understand that all analyses will be reset",
+                      value = FALSE)
+      ))
+    }
+
     box(
       width = 12,
       title = "Load Omics Data",
@@ -589,6 +690,13 @@
     )
   })
 
+  output$restoredDataTable <- renderTable({
+    rea.values$restoreCounter  # refresh on each restore
+    rea.values$loadData        # and after a new Load Data
+    if (!isTRUE(local.rea.values$fromSession)) return()
+    .sessionSummaryTable(isolate(session$userData$FlomicsMultiAssay))
+  })
+
   return(input)
 }
 
@@ -621,8 +729,8 @@
   validate({
     # need((length(str_subset(dF.Type.dFac, "Bio")) %in% seq_len(3)) &
     #        (length( str_subset(dF.Type.dFac, "batch")) %in% c(1, 2)), message = "")
-    
-    need((length(str_subset(dF.Type.dFac, "Bio")) %in% seq_len(3)), 
+
+    need((length(str_subset(dF.Type.dFac, "Bio")) %in% seq_len(3)),
          message = "You need 1 to 3 biological factor(s)")
   })
 
