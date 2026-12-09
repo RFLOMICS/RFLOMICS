@@ -57,7 +57,7 @@ QCNormalizationTab <-
 
     #---- sample list----
     output$selectSamplesUI <- renderUI({
-      
+
       sampleList <-
         colnames(session$userData$FlomicsMultiAssay[[dataset]])
       pickerInput(
@@ -90,6 +90,9 @@ QCNormalizationTab <-
     #---- adapted parameters for each omics type ----
     output$paramUI <- renderUI({
 
+      # defaults, or the settings of the stored processing (restored session)
+      val <- .processingParamValues(session$userData$FlomicsMultiAssay[[dataset]])
+
       paramFeatureFilter <-
         switch (
           getOmicsTypes(session$userData$FlomicsMultiAssay[[dataset]]),
@@ -99,11 +102,11 @@ QCNormalizationTab <-
                 inputId  = session$ns("selectFilterMethod"),
                 label    = .addBSpopify(
                   label = 'Low count filtering',
-                  content = "Genes with low counts will be removed based on 
+                  content = "Genes with low counts will be removed based on
                   count per million (cpm), accounting for the library size"),
-                choices  =  list("filterByExpr (edgeR)" = "filterByExpr", 
+                choices  =  list("filterByExpr (edgeR)" = "filterByExpr",
                                  "CPM" = "CPM"),
-                selected = "filterByExpr"
+                selected = val$filterMethod
               ),
               conditionalPanel(
                 condition =
@@ -114,12 +117,12 @@ QCNormalizationTab <-
                   inputId  = session$ns("Filter_Strategy"),
                   label    = .addBSpopify(
                     label = 'Strategy',
-                    content = "Choose the strategy to filter genes based 
-                    on count per million (cpm). Keep genes if the 
+                    content = "Choose the strategy to filter genes based
+                    on count per million (cpm). Keep genes if the
                     NbOfsample_over_cpm >= Strategy."),
                   choices  = c("NbConditions" = "NbConditions",
                                "NbReplicates" = "NbReplicates"),
-                  selected = "NbReplicates"
+                  selected = val$filterStrategy
                 ),
                 style="font-size:80%; font-family:Arial;"
               ),
@@ -133,7 +136,7 @@ QCNormalizationTab <-
                   label = .addBSpopify(
                     label = 'CPM cut-off',
                     content = "Choose the cpm cut-off"),
-                  value = 1, min = 1, max = 10, step = 1
+                  value = val$cpmCutoff, min = 1, max = 10, step = 1
                 ),
                 style="font-size:80%; font-family:Arial;"
               ),
@@ -146,7 +149,7 @@ QCNormalizationTab <-
                   inputId  = session$ns("Filter_groups"),
                   label    = .addBSpopify(
                     label = 'Conditions',
-                    content = "It corresponds to the biological groups / 
+                    content = "It corresponds to the biological groups /
                     experimental conditions of your samples."),
                   choices  = c("groups" = "groups"),
                   selected = "groups"
@@ -162,10 +165,10 @@ QCNormalizationTab <-
                 inputId   = session$ns("MVencoding"),
                 label     = .addBSpopify(
                   label   = 'Missing value encoding',
-                  content = "Missing values can be represented either 
+                  content = "Missing values can be represented either
                     as NA or 0 depending on the data processing pipeline."),
                 choices   =  list("NA" = "NA", "0" = "0"),
-                selected  = "NA", inline = TRUE
+                selected  = val$MVencoding, inline = TRUE
               ),
               hr(),
               radioButtons(
@@ -173,11 +176,11 @@ QCNormalizationTab <-
                 label     = .addBSpopify(
                   label   = 'Missing value filtering',
                   content = "..."),
-                choices   =  
-                  list("Global filtering" = "GlobalFiltering", 
+                choices   =
+                  list("Global filtering" = "GlobalFiltering",
                        "Condition-based filtering" = "ConditionFiltering",
                        "Already filtred/No" = "none"),
-                selected  = "GlobalFiltering"
+                selected  = val$MVFiltering
               ),
               conditionalPanel(
                 condition =
@@ -189,7 +192,7 @@ QCNormalizationTab <-
                   label    = .addBSpopify(
                     label = 'GlobalProp %',
                     content = "..."),
-                  value = 0.5, step = 1, min = 1, max   = 1
+                  value = val$globalProp, step = 1, min = 1, max   = 1
                 ),
                 style="font-size:80%; font-family:Arial;"
               ),
@@ -203,8 +206,8 @@ QCNormalizationTab <-
                   label    = .addBSpopify(
                     label = 'nbCondition',
                     content = "..."),
-                  value = 1, step  = 1, min = 1, 
-                  max   = 
+                  value = val$nbCondition, step  = 1, min = 1,
+                  max   =
                     length(
                       unique(
                         getDesignMat(session$userData$FlomicsMultiAssay[[dataset]])$groups))
@@ -214,7 +217,7 @@ QCNormalizationTab <-
                   label    = .addBSpopify(
                     label = 'PropPerCondition %',
                     content = "..."),
-                  value = 0.5, step  = 1, min = 1, max = 1
+                  value = val$propPerCondition, step = 1, min = 1, max = 1
                 ),
                 style="font-size:80%; font-family:Arial;"
               ),
@@ -240,7 +243,7 @@ QCNormalizationTab <-
                                      "platform used for the processing.")),
                 choices  = c("log2" = "log2", "log10" = "log10",
                              "Already transformed" = "none"),
-                selected = "log2"
+                selected = val$transform
               ),
               conditionalPanel(
                 condition =
@@ -248,7 +251,7 @@ QCNormalizationTab <-
                          session$ns("dataTransform"),
                          "\'] == \'none\'"),
                 textInput(inputId = session$ns("userTransMethod"),
-                          label = "by:", value = "unknown"),
+                          label = "by:", value = val$userTransMethod),
                 style="font-size:80%; font-family:Arial;"
               ),
               hr()
@@ -285,7 +288,7 @@ QCNormalizationTab <-
                 choices  = c("median" = "median",
                              "totalSum" = "totalSum",
                              "Already normalized" = "none"),
-                selected = "median"
+                selected = val$normalization
               ),
               conditionalPanel(
                 condition =
@@ -293,13 +296,13 @@ QCNormalizationTab <-
                          session$ns("selectProtMetNormMethod"),
                          "\'] == \'none\'"),
                 textInput(inputId = session$ns("userNormMethod"),
-                          label = "by:", value = "unknown")
+                          label = "by:", value = val$userNormMethod)
               ),
               hr()
             )
           }
         )
-      
+
       paramImputaion <-
         switch (
           getOmicsTypes(session$userData$FlomicsMultiAssay[[dataset]]),
@@ -316,7 +319,7 @@ QCNormalizationTab <-
                                      " data.")),
                 choices  =  list("Within-feature imputation" = "minFeatureValue",
                                  "Already imputed/No" = "none"),
-                selected = "minFeatureValue"
+                selected = val$imputation
               ),
               hr()
             )
@@ -392,7 +395,7 @@ QCNormalizationTab <-
 
 
     #---- Exploratory of Biological and Technical variability----
-    output$tabPanelUI <- renderUI({ 
+    output$tabPanelUI <- renderUI({
       if (rea.values$loadData == FALSE)
         return()
 
@@ -404,7 +407,7 @@ QCNormalizationTab <-
           "missing Values",
           tags$br(),
           tags$i(
-            "Missing values correspond to undetected or unquantified features, 
+            "Missing values correspond to undetected or unquantified features,
             often due to technical limitations or low abundance."
           ),
           tags$br(),
@@ -531,17 +534,17 @@ QCNormalizationTab <-
 
       return(plot)
     })
-    
+
     # value (count/intensity) distribution (boxplot/density)
     output$missingValueUI <- renderUI({
-        
+
       plot <- renderPlot(
         plotMissingValues(
           session$userData$FlomicsMultiAssay[[dataset]],
           raw = TRUE
         )
       )
-      
+
       if (rea.values[[dataset]]$process != FALSE) {
         plot <- list(renderPlot(
           plotMissingValues(
@@ -550,7 +553,7 @@ QCNormalizationTab <-
           )
         ), plot)
       }
-      
+
       return(plot)
     })
 
@@ -705,7 +708,7 @@ QCNormalizationTab <-
 
     #---- run preprocessing - Normalization/transformation, filtering...----
     observeEvent(input$run, {
-      
+
       # check if input$selectSamples is empty
       if (is.null(input$selectSamples)) {
         showModal(modalDialog(title = "Error message",
@@ -722,12 +725,12 @@ QCNormalizationTab <-
         "RNAseq" = {
           list(
             FilterMethod = input$selectFilterMethod,
-            Filter_Strategy = 
+            Filter_Strategy =
               switch (input$selectFilterMethod,
                       "CPM" = input$Filter_Strategy,
                       "filterByExpr" = input$Filter_groups
               ),
-            CPM_Cutoff = 
+            CPM_Cutoff =
               switch (input$selectFilterMethod,
                       "CPM" = input$FilterSeuil,
                       "filterByExpr" = NULL
@@ -751,7 +754,7 @@ QCNormalizationTab <-
         })
       param.list <-
         c(param.list, list(samples = input$selectSamples))
-      
+
 
       if (check_run_process_execution(
         session$userData$FlomicsMultiAssay,
@@ -770,36 +773,36 @@ QCNormalizationTab <-
       rea.values[[dataset]]$DiffValidContrast <- NULL
 
       message("[RFLOMICS] # 03- Data processing: ", dataset)
-      
+
       catch.res <-
         .tryCatch_rflomics(runDataProcessing(
           object                  = session$userData$FlomicsMultiAssay,
           SE.name                 = dataset,
           samples                 = input$selectSamples,
-          lowCountFilter = 
+          lowCountFilter =
             list(
               filterMethod        = param.list[["FilterMethod"]],
               filterStrategy      = param.list[["Filter_Strategy"]],
               cpmCutoff           = param.list[["CPM_Cutoff"]]),
-          missingValueFilter =  
+          missingValueFilter =
             list(MVencoding       = param.list[["MVencoding"]],
                  method           = param.list[["MVFilter"]],
                  globalProp       = param.list[["globalProp"]],
                  nbCondition      = param.list[["nbCondition"]],
                  propPerCondition = param.list[["propPerCondition"]]),
-          transform = 
+          transform =
             list(transformMethod  = param.list[["transform_method"]],
                  userTransMethod  = param.list[["userTransMethod"]]),
-          normalize = 
+          normalize =
             list(normMethod       = param.list[["NormMethod"]],
                  userNormMethod   = param.list[["userNormMethod"]]),
-          impute = 
+          impute =
             list(imputMethod = param.list[["ImputMethod"]],
                  factor = 0.001)
         ))
-      
+
       #toto <<- session$userData$FlomicsMultiAssay
-      
+
       if (!is.null(catch.res$error))
         showModal(
           modalDialog(title = "Error message", catch.res$error))
@@ -840,6 +843,58 @@ QCNormalizationTab <-
 
 ############## functions ###############
 
+# ----- values of the processing parameters ------
+#' @title .processingParamValues
+#' @description Values to display in the processing parameters of a dataset:
+#' the interface defaults, replaced by the stored settings when the dataset
+#' has already been processed (e.g. restored session).
+#' @param object.SE a RflomicsSE
+#' @return a named list, one element per parameter
+#' @noRd
+#' @keywords internal
+.processingParamValues <- function(object.SE) {
+
+    # stored value if valid, default otherwise
+    keep <- function(x, default, choices = NULL) {
+        if (is.null(x) || length(x) != 1 || is.na(x)) return(default)
+        if (!is.null(choices) && !x %in% choices) return(default)
+        x
+    }
+
+    filt  <- getFilterSettings(object.SE)
+    trans <- getTransSettings(object.SE)
+    norm  <- getNormSettings(object.SE)
+    imput <- getImputSettings(object.SE)
+
+    val <- list(
+        filterMethod     = keep(filt$method, "filterByExpr",
+                                c("filterByExpr", "CPM")),
+        filterStrategy   = "NbReplicates",
+        cpmCutoff        = 1,
+        MVencoding       = keep(filt$MVencoding, "NA", c("NA", "0")),
+        MVFiltering      = keep(filt$method, "GlobalFiltering",
+                                c("GlobalFiltering", "ConditionFiltering", "none")),
+        globalProp       = keep(filt$globalProp, 0.5),
+        nbCondition      = keep(filt$nbCondition, 1),
+        propPerCondition = keep(filt$propPerCondition, 0.5),
+        transform        = keep(trans$method, "log2", c("log2", "log10", "none")),
+        userTransMethod  = keep(trans$suppInfo, "unknown"),
+        normalization    = keep(norm$method, "median",
+                                c("median", "totalSum", "none")),
+        userNormMethod   = keep(norm$suppInfo, "unknown"),
+        imputation       = keep(imput$method, "minFeatureValue",
+                                c("minFeatureValue", "none"))
+    )
+
+    if (val$filterMethod == "CPM") {
+        val$filterStrategy <- keep(filt$filterStrategy, "NbReplicates",
+                                   c("NbConditions", "NbReplicates"))
+        val$cpmCutoff      <- keep(filt$cpmCutoff, 1)
+    }
+
+    return(val)
+}
+
 # ----- check run norm execution ------
 check_run_process_execution <-
   function(object.MAE, dataset, param.list = NULL) {
@@ -871,7 +926,7 @@ check_run_process_execution <-
           list(method = param.list$MVFilter,
                globalProp = param.list$globalProp,
                nbCondition = param.list$nbCondition,
-               propPerCondition = param.list$propPerCondition), 
+               propPerCondition = param.list$propPerCondition),
           getFilterSettings(SE)))
             return(TRUE)
         if (is.null(getTransSettings(SE)$method) ||

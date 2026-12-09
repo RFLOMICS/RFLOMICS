@@ -630,12 +630,16 @@
         tableOutput(session$ns("restoredDataTable")),
         tags$p(.sessionIntegrationSummary(
           isolate(session$userData$FlomicsMultiAssay))),
-        tags$p("To start a new analysis from these data (for example with
+        tags$p(style = "font-size: 1.15em; color: #a94442;",
+               "To start a new analysis from these data (for example with
                other factor types or references), change the factors above,
                tick the box and click Load Data.",
                tags$b("All the analyses of the restored session will be reset.")),
         checkboxInput(session$ns("confirmReload"),
-                      "I understand that all analyses will be reset",
+                      tags$span(style = paste("font-weight: bold;",
+                                              "font-size: 1.15em;",
+                                              "color: #a94442;"),
+                                "I understand that all analyses will be reset"),
                       value = FALSE)
       ))
     }

@@ -96,6 +96,13 @@ CoSeqAnalysis <- function(input, output, session, dataset, rea.values){
         names(Gaussian) <- paste0("GaussianModel = ", Gaussian)
         names(Scale) <- paste0("Scale = ", Scale)
 
+        # defaults, or the settings of the stored analysis (restored session)
+        val <- .coexpParamValues(SE.filtered,
+                                 choices = list(contrasts = ListNames.diff,
+                                                model = model, transfo = Trans,
+                                                norm = normF, Gaussian = Gaussian,
+                                                scale = Scale))
+
         # set param in interface
         tagList(
 
@@ -116,7 +123,7 @@ CoSeqAnalysis <- function(input, output, session, dataset, rea.values){
                             choices  = ListNames.diff,
                             options  = list(`actions-box` = TRUE, size = 10, `selected-text-format` = "count > 3"),
                             multiple = TRUE,
-                            selected = ListNames.diff))),
+                            selected = val$contrasts))),
 
                 # Select type of merge : union or intersection
                 fluidRow(
@@ -125,7 +132,7 @@ CoSeqAnalysis <- function(input, output, session, dataset, rea.values){
                         radioButtons(inputId = session$ns("unionInter"),
                                      label=NULL ,
                                      choices = c("union","intersection"),
-                                     selected = "union", inline = FALSE, width = 2)),
+                                     selected = val$merge, inline = FALSE, width = 2)),
 
                     column(
                         width = 8,
@@ -142,7 +149,7 @@ CoSeqAnalysis <- function(input, output, session, dataset, rea.values){
                                                                   "coseq is done onto Z-scores (data scaled by proteins or metabolites) to group them ",
                                                                   "according to their expression profile rather than abundance")),
                             choices  = Scale ,
-                            selected = Scale[1])
+                            selected = val$scale)
                     )
                 ),
 
@@ -152,17 +159,17 @@ CoSeqAnalysis <- function(input, output, session, dataset, rea.values){
                         selectInput(session$ns("model"),
                                     label    = "Default parameters:",
                                     choices  = model ,
-                                    selected = model[1], selectize = FALSE),
+                                    selected = val$model, selectize = FALSE),
 
                         selectInput(session$ns("transfo"),
                                     label    = NULL,
                                     choices  = Trans,
-                                    selected = Trans[1], selectize = FALSE),
+                                    selected = val$transfo, selectize = FALSE),
 
                         selectInput(session$ns("norm"),
                                     label    = NULL,
                                     choices  = normF,
-                                    selected = normF[1], selectize = FALSE))),
+                                    selected = val$norm, selectize = FALSE))),
 
                 fluidRow(
                     column(
@@ -174,7 +181,7 @@ CoSeqAnalysis <- function(input, output, session, dataset, rea.values){
                                                                   "with default GaussianModel parameter. ",
                                                                   "In this case, an error message will indicate to switch the other option: Gaussian_pk_Lk_Bk")),
                             choices  = Gaussian,
-                            selected = Gaussian[1]))
+                            selected = val$Gaussian))
                 ),
                 fluidRow(
                     column(
@@ -182,13 +189,13 @@ CoSeqAnalysis <- function(input, output, session, dataset, rea.values){
                         sliderInput(session$ns("K.values"),
                                     label = .addBSpopify(label = 'K range:',
                                                          content = "K=number of clusters"),
-                                    min=2, max=30, value=c(2,7), step=1)),
+                                    min=2, max=30, value=val$K, step=1)),
                     column(
                         width = 4,
                         numericInput(inputId = session$ns("iter"),
                                      label=.addBSpopify(label = 'Iteration:',
                                                         content = "Number of replicates"),
-                                     value=5, min = 5, max=20, step = 5))
+                                     value=val$iter, min = 5, max=20, step = 5))
                 ),
                 hr(),
                 fluidRow(
@@ -510,6 +517,49 @@ CoSeqAnalysis <- function(input, output, session, dataset, rea.values){
 ############## functions ###############
 
 # ----- check run diff execution ------
+#' @title .coexpParamValues
+#' @description Values to display in the co-expression parameters of a dataset:
+#' the interface defaults (first choice, all contrasts, union, K from 2 to 7,
+#' 5 replicates), replaced by the stored settings when a co-expression
+#' analysis exists (e.g. restored session).
+#' @param object.SE a RflomicsSE
+#' @param choices named list of the parameter choices (contrasts, model, transfo,
+#' norm, Gaussian, scale)
+#' @return a named list, one element per parameter
+#' @noRd
+#' @keywords internal
+.coexpParamValues <- function(object.SE, choices) {
+
+    # stored value if among the choices, default otherwise
+    keep <- function(x, choice) {
+        if (length(x) == 1 && !is.na(x) && x %in% choice) x else unname(choice[1])
+    }
+
+    settings <- getCoexpSettings(object.SE)
+
+    contrasts <- unname(choices$contrasts)
+    if (!is.null(settings$contrastNames)) {
+        stored <- intersect(unname(settings$contrastNames), contrasts)
+        if (length(stored) > 0) contrasts <- stored
+    }
+
+    K <- c(2, 7)
+    if (length(settings$K) > 0)
+        K <- range(settings$K)
+
+    list(
+        contrasts = contrasts,
+        merge     = keep(settings$merge, c("union", "intersection")),
+        scale     = keep(settings$scale, choices$scale),
+        model     = keep(settings$model, choices$model),
+        transfo   = keep(settings$transformation, choices$transfo),
+        norm      = keep(settings$normFactors, choices$norm),
+        Gaussian  = keep(settings$GaussianModel, choices$Gaussian),
+        K         = K,
+        iter      = if (length(settings$replicates) == 1) settings$replicates else 5
+    )
+}
+
 check_run_coseq_execution <- function(object.SE, param.list = NULL){
 
     CoExpAnal <- getAnalysis(object.SE, name = "CoExpAnal")

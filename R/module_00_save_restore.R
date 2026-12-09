@@ -159,7 +159,7 @@
     rea.values$datasetList <- metadata(MAE)$omicList
     rea.values$loadData    <- TRUE
 
-    # signal to modules that need to refresh local state (choices, widgets)
+    # signal to modules that need to refresh local state (choices, parameters)
     rea.values$restoreCounter <- (rea.values$restoreCounter %||% 0) + 1
 }
 
@@ -297,7 +297,10 @@ if (!window.rflomicsWaitIdle) {
                 content = paste("Save every analysis done so far in a single",
                                 "file (.RData). Load it later with the Load",
                                 "session menu to continue your work."),
-                placement = "right", trigger = "hover")
+                placement = "right", trigger = "hover",
+                # attached to the page body: inside the sidebar the popover
+                # inherits its white text and narrow width
+                options = list(container = "body"))
         )
     })
 

@@ -219,7 +219,7 @@ test_that("two datasets of the same type are restored separately", {
     expect_equal(summ["protB", "Enrichment"], "-")
 })
 
-# ---- integration widgets pre-filled after a restore ----
+# ---- integration parameters pre-filled after a restore ----
 # Fast: fake mixOmics settings, no integration is run.
 test_that("integration selection and settings are restored", {
     contr <- getValidContrasts(MAE[["protetest"]])$contrastName[1]
@@ -298,5 +298,86 @@ test_that("enrichment settings are pre-filled from the MAE", {
         custom <- as.character(output$AnnotParamCustom_UI$html)
         expect_match(custom, "Last annotation used: 40 rows")
         expect_match(custom, 'id="proxy1-pValue_custom"[^>]*value="1"')
+    })
+})
+
+# ---- processing parameters pre-filled after a restore ----
+test_that("processing parameters show the stored settings", {
+    # unprocessed dataset: interface defaults, silently
+    expect_silent(val <- RFLOMICS:::.processingParamValues(MAE[["RNAtest"]]))
+    expect_equal(val$filterMethod, "filterByExpr")
+    expect_equal(val$transform, "log2")
+
+    SE <- MAE[["metatest"]]
+    SE <- runDataProcessing(SE, samples = colnames(SE)[-1],
+                            missingValueFilter = list(MVencoding = "NA",
+                                                      method = "none"),
+                            transform = list(transformMethod = "none",
+                                             userTransMethod = "perseus"),
+                            normalize = list(normMethod = "totalSum"),
+                            impute = list(imputMethod = "none"))
+    val <- RFLOMICS:::.processingParamValues(SE)
+    expect_equal(val$transform, "none")
+    expect_equal(val$userTransMethod, "perseus")
+    expect_equal(val$normalization, "totalSum")
+    expect_equal(val$imputation, "none")
+    expect_equal(val$MVFiltering, "none")
+
+    SE <- suppressMessages(runDataProcessing(
+        MAE[["RNAtest"]], samples = NULL,
+        lowCountFilter = list(filterMethod = "CPM", filterStrategy = "NbConditions",
+                              cpmCutoff = 2),
+        normalize = list(normMethod = "TMM")))
+    val <- RFLOMICS:::.processingParamValues(SE)
+    expect_equal(val[c("filterMethod", "filterStrategy", "cpmCutoff")],
+                 list(filterMethod = "CPM", filterStrategy = "NbConditions",
+                      cpmCutoff = 2))
+})
+
+# ---- co-expression parameters pre-filled after a restore ----
+# Fast: fake stored settings, coseq is not run.
+test_that("co-expression parameters show the stored settings", {
+    SE <- MAE[["protetest"]]
+    contr <- getValidContrasts(SE)$contrastName
+    choices <- list(contrasts = contr, model = c("Normal", "kmeans"),
+                    transfo = "none", norm = "none",
+                    Gaussian = c("Gaussian_pk_Lk_Bk", "Gaussian_pk_Lk_Ck", "none"),
+                    scale = TRUE)
+
+    val <- RFLOMICS:::.coexpParamValues(SE, choices)
+    expect_equal(val$contrasts, contr)
+    expect_equal(val$K, c(2, 7))
+    expect_equal(val$model, "Normal")
+
+    metadata(SE)$CoExpAnal <- list(settings = list(
+        method = "coseq", model = "kmeans", GaussianModel = "Gaussian_pk_Lk_Bk",
+        transformation = "none", normFactors = "none", meanFilterCutoff = NULL,
+        contrastNames = setNames(contr[2], contr[2]), merge = "intersection",
+        replicates = 10, K = 3:9, scale = TRUE))
+    val <- RFLOMICS:::.coexpParamValues(SE, choices)
+    expect_equal(val$contrasts, contr[2])
+    expect_equal(val$merge, "intersection")
+    expect_equal(val$model, "kmeans")
+    expect_equal(val$Gaussian, "Gaussian_pk_Lk_Bk")
+    expect_equal(val$K, c(3, 9))
+    expect_equal(val$iter, 10)
+
+    # running again with the pre-filled values does not rerun coseq
+    param.list <- list(method = "coseq", model = val$model,
+                       contrastNames = val$contrasts, merge = val$merge,
+                       K = val$K[1]:val$K[2], replicates = val$iter,
+                       transformation = val$transfo, normFactors = val$norm,
+                       GaussianModel = val$Gaussian, scale = val$scale)
+    expect_false(RFLOMICS:::check_run_coseq_execution(SE, param.list))
+})
+
+# ---- save button help popover ----
+test_that("the save button popover is attached to the page body", {
+    rea.values <- shiny::reactiveValues(loadData = TRUE)
+    server <- function(id) shiny::moduleServer(id, function(input, output, session)
+        RFLOMICS:::.modSaveRestore(input, output, session, rea.values))
+    shiny::testServer(server, {
+        html <- as.character(output$saveUI$html)
+        expect_match(html, "'container': 'body'", fixed = TRUE)
     })
 })

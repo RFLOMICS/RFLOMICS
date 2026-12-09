@@ -635,7 +635,7 @@
 #' @title .lastEnrichSettings
 #' @description settings of the enrichment stored for a database (from
 #' differential analysis lists, else co-expression clusters), used to pre-fill
-#' the settings widgets. NULL if none.
+#' the settings parameters. NULL if none.
 #' @noRd
 #' @keywords internal
 .lastEnrichSettings <- function(object.SE, database) {

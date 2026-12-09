@@ -122,7 +122,7 @@
                 method,
                 "mixOmics" = !is.null(getMixOmics(session$userData$FlomicsMultiAssay)),
                 "MOFA"     = !is.null(getMOFA(session$userData$FlomicsMultiAssay)))
-            # settings used to pre-fill the selection and settings widgets
+            # settings used to pre-fill the selection and settings parameters
             local.rea.values$restoredSettings <- switch(
                 method,
                 "mixOmics" = getMixOmicsSettings(session$userData$FlomicsMultiAssay),
@@ -434,7 +434,7 @@
         metadata(session$userData$FlomicsMultiAssay)$IntegrationAnalysis[[method]]$settings$selectionMethod <-
             listSelection
 
-        # details needed to restore the selection widgets
+        # details needed to restore the selection parameters
         listDetails <- lapply(input$selectData, FUN = function(set) {
             switch(input[[paste0("selectmethode", set)]],
                    "diff" = list(contrasts = input[[paste0("selectContrast", set)]]),
@@ -1904,7 +1904,7 @@
             hr(),
             renderDataTable({
                 datatable(ResDF, class = 'cell-border stripe',
-                          options = list(dom = 't'))  |>
+                          options = list(dom = 't', paging = FALSE))  |>
                     formatStyle(
                         columns = colnames(ResDF),
                         backgroundColor = styleInterval(brks,
@@ -1913,7 +1913,7 @@
                                                           'white'))) |>
                     formatSignif(columns = seq_len(ncol(ResDF)),
                                  digits = 3)
-            }, options = list(pageLength = 15, lengthChange = FALSE))
+            })
         )})
 }
 
